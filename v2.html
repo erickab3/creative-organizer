@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Creative Organizer · 2</title>
+<style>
+  :root { --bg:#f6f3ee; --card:#fff; --ink:#231d1a; --soft:#665b54; --line:#ddd4ca; --main:#7a2e3a; --good:#22643f; --warn:#8a4b00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1b1715; --card:#272120; --ink:#f4ede7; --soft:#bdb0a7; --line:#453b37; --main:#e59aa5; --good:#83d0a3; --warn:#f0b767; }
+    button.main { color:#1b1715 !important; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:20px 16px calc(48px + env(safe-area-inset-bottom)); }
+  h1 { font-size:28px; margin:8px 0 4px; }
+  h2 { font-size:20px; margin:0 0 8px; }
+  p { margin:0 0 12px; }
+  .soft { color:var(--soft); font-size:15px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-top:16px; }
+  button, .pick { font:inherit; font-weight:600; min-height:48px; padding:10px 16px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  button.main, .pick { background:var(--main); color:#fff; border-color:var(--main); }
+  .pick { display:block; text-align:center; position:relative; overflow:hidden; }
+  @media (prefers-color-scheme: dark) { .pick { color:#1b1715; } }
+  .pick input { position:absolute; inset:0; opacity:0; width:100%; height:100%; font-size:30px; }
+  .pick:focus-within, button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--good); outline-offset:2px; }
+  button:disabled, .pick.off { opacity:.45; }
+  .pick.off { pointer-events:none; }
+  .wide { width:100%; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .row > button { flex:1 1 140px; }
+  input[type=text], select { font:inherit; width:100%; min-height:48px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  label.field { display:block; margin:0 0 6px; font-weight:600; }
+  progress { width:100%; height:14px; accent-color:var(--main); }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin:12px 0; }
+  .hit { padding:0; overflow:hidden; text-align:left; font-weight:400; }
+  .hit img, .pair img { display:block; width:100%; height:170px; object-fit:contain; background:var(--bg); }
+  .hit span { display:block; padding:8px 10px; font-size:15px; }
+  .hit[aria-pressed=true] { border:3px solid var(--good); }
+  .hit[aria-pressed=true] span { color:var(--good); font-weight:700; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; border-top:1px solid var(--line); padding:12px 0; }
+  .pair p { grid-column:1 / -1; margin:0; }
+  .warn { color:var(--warn); font-weight:600; }
+  ul { padding-left:20px; margin:8px 0; }
+  [hidden] { display:none !important; }
+summary{cursor:pointer;display:flex;align-items:center;gap:12px;font-weight:650;padding:12px 0;border-top:1px solid var(--line)}
+summary img{width:54px;height:54px;object-fit:cover;border-radius:10px}summary small{margin-left:auto;color:var(--soft)}
+summary:after{content:'+'}details[open] summary:after{content:'−'}
+dialog{width:min(90%,410px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px}dialog::backdrop{background:#000a}#preview{width:100%;height:32vh;object-fit:contain}#dest{margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Creative Organizer · 2</h1>
+  <p class="soft">Group artwork by style and subject. Previews and matches stay in this browser. Your Apple Photos albums and originals stay unchanged.</p>
+
+  <p id="notice" class="warn" role="alert" hidden></p>
+
+  <section>
+    <h2>Choose a batch</h2>
+    <p>Try 25 still images from Favorites. Keep this tab open while it sorts. Up to 200 per model.</p>
+    <label class="field" for="model">Model</label>
+    <select id="model">
+      <option value="siglip">Main model (about 210 MB)</option>
+      <option value="clip">Lighter model (about 155 MB)</option>
+    </select>
+    <p class="soft" style="margin-top:8px">Use Wi-Fi. The model downloads the first time.</p>
+    <label class="pick" id="pickLabel">Choose &amp; sort pictures<input id="files" type="file" accept="image/*" multiple></label>
+    <div id="work" style="margin-top:12px" hidden>
+      <progress id="bar" max="100" value="0" aria-label="Progress"></progress>
+    </div>
+    <p id="status" class="soft" role="status" style="margin:10px 0 0"></p>
+  </section>
+
+  <section id="albums" hidden>
+<h2>Suggested collections</h2>
+<p class="soft">Tap a collection to open it. Tap a picture to move it. Each picture gets one suggested home. Browser storage can be cleared, so keep your originals.</p>
+<div id="shelves"></div>
+<button id="retry" class="wide" hidden>Try sorting again</button>
+</section>
+<dialog id="edit"><form method="dialog"><h2>Move picture</h2><img id="preview" alt="Selected artwork"><select aria-label="Collection" id="dest"></select><div class="row"><button value="cancel">Cancel</button><button class="main" value="move">Move</button></div></form></dialog>
+  <section id="searchBox" hidden>
+    <h2>Search this batch</h2>
+    <p></p>
+    <form id="form">
+      <label class="field" for="q">Your description</label>
+      <input id="q" type="text" autocomplete="off" enterkeyhint="search" placeholder="woman in oversized sunglasses">
+      <button class="main wide" id="go" style="margin-top:10px">Search</button>
+    </form>
+    <div id="results" hidden>
+      <p style="margin-top:16px"><strong id="resultTitle"></strong><br><span class="soft">Tap every picture that fits your description.</span></p>
+      <div class="grid" id="grid"></div>
+      <p><strong>Was the picture you had in mind here?</strong></p>
+      <div class="row"><button id="yes">Yes, saw it</button><button id="no">No, missing</button></div>
+    </div>
+  </section>
+
+  <section id="dupBox" hidden>
+    <h2>Similar pictures</h2>
+    <p class="soft">Suggestions only. Nothing gets deleted.</p>
+    <div id="dups"></div>
+  </section>
+
+  <section id="scoreBox" hidden>
+    <h2>Search feedback</h2>
+    <p id="score"></p>
+    <ul id="log"></ul>
+    <div class="row"><button class="main" id="copy">Copy results</button><button id="clear">Clear V2</button></div>
+    <p class="soft" id="copyNote" role="status" style="margin-top:10px"></p>
+  </section>
+</main>
+
+<script type="module">
+const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js';
+const MODELS = {
+  siglip: { id: 'Xenova/siglip-base-patch16-224', vision: 'SiglipVisionModel', text: 'SiglipTextModel',
+            out: 'pooler_output', textOut: 'pooler_output', similar: 0.92 },
+  clip:   { id: 'Xenova/clip-vit-base-patch32', vision: 'CLIPVisionModelWithProjection', text: 'CLIPTextModelWithProjection',
+            out: 'image_embeds', textOut: 'text_embeds', similar: 0.94 }
+};
+const LIMIT = 200;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('artv2.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('artv2.' + k, JSON.stringify(v)); } catch {} }
+};
+
+let T = null, textParts = null, textFor = null;
+let items = [], searches = store.get('searches', []), timing = store.get('timing', null);
+let current = null, busy = false;
+
+/* ---------- saved scans, kept in this browser only ---------- */
+function openDb() {
+  return new Promise((ok, bad) => {
+    const r = indexedDB.open('creative-v2', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'key' });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => bad(r.error);
+  });
+}
+async function db(mode, work) {
+  try {
+    const d = await openDb();
+    return await new Promise((ok, bad) => {
+      const tx = d.transaction('items', mode), req = work(tx.objectStore('items'));
+      tx.oncomplete = () => { d.close(); ok(req?.result); };
+      tx.onerror = tx.onabort = () => { d.close(); bad(tx.error); };
+    });
+  } catch { return null; }   // private browsing: the test still works, it just isn't remembered
+}
+
+/* ---------- small helpers ---------- */
+function say(t) { $('status').textContent = t; }
+function warn(t) { $('notice').textContent = t; $('notice').hidden = !t; }
+function setBusy(b) {
+  busy = b;
+  $('files').disabled = $('model').disabled = $('go').disabled = $('clear').disabled = b;
+  $('pickLabel').classList.toggle('off', b);
+  $('work').hidden = !b;
+}
+function unit(a) { let n = 0; for (const x of a) n += x * x; n = Math.sqrt(n) || 1; return Float32Array.from(a, x => x / n); }
+function dot(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+function cleanQuery(q) {
+  return q.toLowerCase().replace(/[“”"?.!]/g, '').trim()
+    .replace(/^(please )?(find|show me|show|search for|look for)\s+/, '').replace(/^(all )?(of )?my\s+/, '').trim();
+}
+function download(p) {
+  if (p.status === 'progress' && p.total > 1e6) {
+    $('bar').value = p.progress;
+    say(`Getting the model: ${Math.round(p.loaded / 1e6)} of ${Math.round(p.total / 1e6)} MB`);
+  }
+}
+async function library() {
+  if (!T) { T = await import(LIB); T.env.allowLocalModels = false; }
+  return T;
+}
+const opts = () => ({ dtype: 'q8', device: 'wasm', progress_callback: download });
+
+function readPicture(file) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 384 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      const s = document.createElement('canvas'); s.width = s.height = 32;
+      const h = s.getContext('2d', { willReadFrequently: true });
+      h.drawImage(c, 0, 0, 32, 32);
+      const px = h.getImageData(0, 0, 32, 32).data, tiny = new Uint8Array(3072);
+      for (let i = 0, j = 0; i < px.length; i += 4) { tiny[j++] = px[i]; tiny[j++] = px[i + 1]; tiny[j++] = px[i + 2]; }
+      const shape = img.naturalWidth / img.naturalHeight;
+      URL.revokeObjectURL(url);
+      ok({ canvas: c, tiny, shape, thumb: c.toDataURL('image/jpeg', 0.8) });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error('unreadable')); };
+    img.src = url;
+  });
+}
+
+/* ---------- scanning ---------- */
+async function scan(files) {
+  const kind = $('model').value, M = MODELS[kind];
+  const have = new Set(items.map(i => i.key));
+  let list = files.map((file, n) => ({ file, key: [kind, file.name, file.size, file.lastModified].join('|') }));
+  list = list.filter(x => !have.has(x.key));
+  const room = Math.max(0, LIMIT - items.length), extra = Math.max(0, list.length - room);
+  list = list.slice(0, room);
+  if (!list.length) { say(extra ? `This test stops at ${LIMIT} pictures.` : 'Those pictures are already scanned.'); return; }
+
+  setBusy(true); warn(''); $('bar').value = 0; say('Loading the search model…');
+  let lock = null, vision = null, failed = 0, done = 0, began = 0;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+  try {
+    store.set('loading', kind);
+    await library();
+    if (textParts) { await textParts.model.dispose(); textParts = null; textFor = null; }  // one model in memory at a time
+    const processor = await T.AutoProcessor.from_pretrained(M.id, {});
+    vision = await T[M.vision].from_pretrained(M.id, opts());
+    began = performance.now();
+    for (const { file, key } of list) {
+      say(`Scanning ${done + failed + 1} of ${list.length}`);
+      $('bar').value = (done + failed) / list.length * 100;
+      let pic = null;
+      try { pic = await readPicture(file); } catch { failed++; continue; }
+      const inputs = await processor(T.RawImage.fromCanvas(pic.canvas).rgb());
+      const out = await vision(inputs);
+      const item = { key, kind, name: file.name, thumb: pic.thumb, tiny: pic.tiny, shape: pic.shape, emb: unit(out[M.out].data) };
+      pic.canvas.width = pic.canvas.height = 0;
+      items.push(item); done++;
+      await db('readwrite', s => s.put(item));
+      await new Promise(r => setTimeout(r, 30));   // lets the phone breathe and the screen update
+    }
+    timing = { kind, pictures: done, seconds: Math.round((performance.now() - began) / 100) / 10 };
+    store.set('timing', timing);
+    say(`${items.length} pictures ready.` + (failed ? ` ${failed} could not be opened.` : '') + (extra ? ` ${extra} left out (limit ${LIMIT}).` : ''));
+  } catch (e) {
+    console.error(e);
+    warn('That did not work: ' + (e?.message || e) + '. Check your Wi-Fi, then try again or switch to the lighter model.');
+    say(items.length ? `${items.length} pictures are ready.` : '');
+  } finally {
+    try { await vision?.dispose(); } catch {}
+    try { await lock?.release(); } catch {}
+    store.set('loading', null);
+    setBusy(false); refresh(); await organize();
+  }
+}
+
+/* ---------- searching ---------- */
+async function search(raw) {
+  const kind = $('model').value, M = MODELS[kind], q = cleanQuery(raw);
+  if (!q || busy || !items.length) return;
+  setBusy(true); warn(''); $('results').hidden = true;
+  try {
+    store.set('loading', kind);
+    await library();
+    if (textFor !== kind) {
+      say('Loading the word half of the model…');
+      if (textParts) await textParts.model.dispose();
+      textParts = null; textFor = null;
+      const tokenizer = await T.AutoTokenizer.from_pretrained(M.id);
+      textParts = { tokenizer, model: await T[M.text].from_pretrained(M.id, opts()) };
+      textFor = kind;
+    }
+    const tokens = textParts.tokenizer([q], { padding: 'max_length', truncation: true });
+    const v = unit((await textParts.model(tokens))[M.textOut].data);
+    const top = items.length >= 100 ? 10 : 5;
+    const ranked = items.map(item => ({ item, s: dot(v, item.emb) })).sort((a, b) => b.s - a.s).slice(0, top);
+    current = { q: raw.trim(), top: ranked.length, of: items.length, kind, right: new Set() };
+    $('resultTitle').textContent = `Top ${ranked.length} for “${current.q}”`;
+    $('grid').replaceChildren(...ranked.map((r, n) => {
+      const b = document.createElement('button'), im = document.createElement('img'), t = document.createElement('span');
+      b.type = 'button'; b.className = 'hit'; b.setAttribute('aria-pressed', 'false');
+      im.src = r.item.thumb; im.alt = 'Result ' + (n + 1); t.textContent = `#${n + 1}`;
+      b.append(im, t);
+      b.onclick = () => {
+        const on = !current.right.has(n);
+        on ? current.right.add(n) : current.right.delete(n);
+        b.setAttribute('aria-pressed', on); t.textContent = `#${n + 1}` + (on ? ' ✓ fits' : '');
+      };
+      return b;
+    }));
+    $('results').hidden = false;
+    say(`${items.length} pictures ready.`);
+    $('resultTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    console.error(e);
+    warn('The search did not work: ' + (e?.message || e) + '. Try again, or switch to the lighter model.');
+  } finally { store.set('loading', null); setBusy(false); }
+}
+function grade(found) {
+  if (!current) return;
+  searches.push({ q: current.q, found, right: current.right.size, top: current.top, of: current.of, kind: current.kind });
+  store.set('searches', searches);
+  current = null; $('results').hidden = true; $('q').value = '';
+  refresh(); $('q').focus();
+}
+
+/* ---------- duplicates and results ---------- */
+function pairs() {
+  const cut = MODELS[$('model').value].similar, out = [];
+  for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
+    const A = items[a], B = items[b];
+    let diff = 0; for (let i = 0; i < A.tiny.length; i++) diff += Math.abs(A.tiny[i] - B.tiny[i]);
+    diff /= A.tiny.length;
+    const same = diff < 2 && Math.abs(A.shape - B.shape) < 0.02, s = dot(A.emb, B.emb);
+    if (same || s >= cut) out.push({ A, B, same, s });
+  }
+  return out.sort((x, y) => (y.same - x.same) || (y.s - x.s));
+}
+function report() {
+  const p = pairs();
+  return [
+    'ORGANIZER TEST RESULTS',
+    `Pictures scanned: ${items.length}`,
+    timing ? `Last scan: ${timing.pictures} pictures in ${timing.seconds} seconds (${MODELS[timing.kind].id})` : '',
+    ...Object.keys(MODELS).map(k => { const m = searches.filter(s => s.kind === k); return m.length ? `Found my picture with ${k}: ${m.filter(s => s.found).length} of ${m.length}` : ''; }),
+    ...searches.map((s, i) => `${i + 1}. "${s.q}" - ${s.found ? 'FOUND' : 'MISSED'}, ${s.right} of top ${s.top} fit, out of ${s.of} pictures (${s.kind})`),
+    `Looks-identical pairs: ${p.filter(x => x.same).length}`,
+    `Similar pairs: ${p.filter(x => !x.same).length}`,
+    `Device: ${navigator.userAgent}`
+  ].filter(Boolean).join('\n');
+}
+const labels = {
+ 'Fashion sketches':'pencil sketch of fashion models in designer outfits on paper',
+ 'Horror clowns':'scary evil horror clown with a red nose and creepy face paint',
+ 'Skeletons':'gothic skeleton skull in a top hat and suit',
+ 'Dark fantasy':'terrifying dark fantasy horror monster creature haunted carnival',
+ 'Drag & stage':'glamorous drag performance theatrical costume elaborate stage makeup',
+ 'Fashion portraits':'fashion illustration of stylish women in fashionable clothes and accessories',
+ '3D characters':'stylized 3D rendered cartoon doll character with large eyes',
+ 'Caricatures':'funny exaggerated caricature drawing with expressive face',
+ 'Puppets':'felt puppet character with fabric skin',
+ 'Magazine monkeys':'funny monkey wearing glasses reading a magazine on the telephone',
+ 'Animals':'artwork of an animal in nature',
+ 'Retro posters':'vintage retro advertising poster with bold lettering',
+ 'Line art':'black ink outlines on white coloring book page',
+ 'Black & white':'dramatic monochrome black and white portrait photography',
+ 'Comedy skits':'colorful comic illustration of funny television game show hosts',
+ 'Group scenes':'cinematic film still of a group of people talking together',
+ 'Landscape paintings':'colorful oil painting of a tropical rural landscape with fields and palm trees',
+ 'Everyday photos':'ordinary candid smartphone snapshot of people or a home',
+ 'Screenshots':'screenshot of a phone app with interface buttons and text',
+ 'Other artwork':'abstract artwork or miscellaneous objects'
+};
+const review='For review';
+let moving, cache={};
+const node=(tag,t)=>Object.assign(document.createElement(tag),{textContent:t});
+for(const name of [...Object.keys(labels),review]) $('dest').append(new Option(name,name));
+$('edit').onclose=()=>{
+ if($('edit').returnValue!=='move'||!moving)return;
+ const edits=store.get('edits',{}); edits[moving.key]=$('dest').value;
+ store.set('edits',edits); draw();
+};
+function draw(){
+ $('albums').hidden=!items.length;
+ const edits=store.get('edits',{}), groups=new Map(), root=$('shelves');
+ const open=new Set([...root.querySelectorAll('details[open]')].map(d=>d.dataset.name));
+ root.replaceChildren();
+ for(const i of items){
+ const name=edits[i.key]||i.group||review;
+ if(!groups.has(name)) groups.set(name,[]);
+ groups.get(name).push(i);
+ }
+ for(const [name,list] of [...groups].sort((a,b)=>b[1].length-a[1].length)){
+ const d=node('details',''),h=node('summary',''),grid=node('div','');
+ d.dataset.name=name; d.open=open.has(name);grid.className='grid';
+ const cover=new Image();cover.src=list[0].thumb;cover.alt='';
+ h.append(cover,name,node('small',list.length));
+ for(const i of list){
+ const b=node('button',''),im=new Image();im.src=i.thumb;im.alt=i.name;b.className='hit';
+ b.append(im,node('span','Move to…'));b.onclick=()=>{
+ if(busy)return;moving=i;$('preview').src=i.thumb;$('dest').value=name;$('edit').returnValue='';$('edit').showModal()
+ };grid.append(b);
+ }
+ d.append(h,grid);root.append(d);
+ }
+}
+async function organize(){
+ draw();
+ if(!items.some(i=>!i.group)||busy)return;
+ const kind=$('model').value,M=MODELS[kind];
+ setBusy(true);$('retry').hidden=true;
+ try{
+ if(!cache[kind]){
+    await library();
+    if (textFor !== kind) {
+      say('Loading the word half of the model…');
+      if (textParts) await textParts.model.dispose();
+      textParts = null; textFor = null;
+      const tokenizer = await T.AutoTokenizer.from_pretrained(M.id);
+      textParts = { tokenizer, model: await T[M.text].from_pretrained(M.id, opts()) };
+      textFor = kind;
+    }
+
+ const vectors=[];
+ for(const [name,prompt] of Object.entries(labels)){
+ say('Preparing collections · '+(vectors.length+1)+' of '+Object.keys(labels).length);
+ const tokens=textParts.tokenizer([prompt],{padding:'max_length',truncation:true});
+ vectors.push([name,unit((await textParts.model(tokens))[M.textOut].data)]);
+ }
+ cache[kind]=vectors;
+ }
+ for(const i of items.filter(x=>!x.group)){
+ const scores=cache[kind].map(([name,v])=>[name,dot(v,i.emb)]).sort((a,b)=>b[1]-a[1]);
+ i.group=scores[0][1]-scores[1][1]<0.003?review:scores[0][0];
+ if(await db('readwrite',s=>s.put(i))===null)warn('Storage unavailable. These collections may only last for this session.');
+ }
+ say(items.length+' pictures grouped. Open a collection below.');
+ }catch(e){warn('Sorting paused. Check Wi-Fi and tap Try sorting again. '+e.message);$('retry').hidden=false}
+ finally{setBusy(false);draw()}
+}
+$('retry').onclick=organize;
+function refresh() {
+  draw();
+  const any = items.length > 0;
+  $('searchBox').hidden = !any; $('dupBox').hidden = !any;
+  $('scoreBox').hidden = !any && !searches.length;
+  if (any) {
+    const p = pairs();
+    $('dups').replaceChildren(...(p.length ? p.slice(0, 20).map(x => {
+      const d = document.createElement('div'); d.className = 'pair';
+      const t = document.createElement('p'); t.textContent = x.same ? 'Looks identical' : 'Similar version'; d.append(t);
+      for (const i of [x.A, x.B]) { const im = document.createElement('img'); im.src = i.thumb; im.alt = i.name; d.append(im); }
+      return d;
+    }) : [Object.assign(document.createElement('p'), { textContent: 'None found.' })]));
+    if (p.length > 20) $('dups').append(Object.assign(document.createElement('p'), { textContent: `And ${p.length - 20} more pairs.` }));
+  }
+  const mine = searches.filter(s => s.kind === $('model').value);   // each model is graded on its own
+  const n = mine.length, hit = mine.filter(s => s.found).length;
+  $('score').textContent = n ? `Found your picture in ${hit} of ${n} searches.` + (n < 10 ? ` Try ${10 - n} more for a fair test.` : hit / n >= 0.8 ? ' That passes.' : hit / n <= 0.5 ? ' That does not pass.' : ' That is in between. Try rewording or the other model.') : 'Do 10 searches for a fair test.';
+  $('log').replaceChildren(...mine.map(s => Object.assign(document.createElement('li'), { textContent: `${s.q}: ${s.found ? 'found' : 'missed'}` })));
+}
+async function loadSaved() {
+  setBusy(true);
+  const all = await db('readonly', s => s.getAll());
+  setBusy(false); items = (all || []).filter(i => i.kind === $('model').value);
+  say(items.length ? `${items.length} pictures ready from last time.` : '');
+  current = null; $('results').hidden = true; refresh(); await organize();
+}
+
+/* ---------- buttons ---------- */
+$('files').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) scan(f); };
+$('form').onsubmit = e => { e.preventDefault(); $('q').blur(); search($('q').value); };
+$('yes').onclick = () => grade(true);
+$('no').onclick = () => grade(false);
+$('model').onchange = () => { store.set('model', $('model').value); loadSaved(); };
+$('copy').onclick = async () => {
+  const text = report();
+  try { await navigator.clipboard.writeText(text); $('copyNote').textContent = 'Copied. Paste it into your chat.'; }
+  catch { $('copyNote').textContent = text; $('copyNote').style.whiteSpace = 'pre-wrap'; }
+};
+$('clear').onclick = async () => {
+  if (!confirm('Clear all Version 2 previews and groups for both models in this browser? Your photos are not touched.')) return;
+  await db('readwrite', s => s.clear());
+  store.set("edits",{}); items = []; searches = []; timing = null; store.set('searches', []); store.set('timing', null);
+  say(''); $('copyNote').textContent = ''; $('results').hidden = true; refresh();
+};
+
+/* ---------- start ---------- */
+$('model').value = store.get('model', 'siglip');
+const crashed = store.get('loading', null);
+store.set('loading', null);
+await loadSaved();
+if (crashed) warn(crashed === 'siglip'
+  ? 'The page closed while it was working last time. That usually means the model was too big. Switch to the lighter model and try again.'
+  : 'The lighter model also closed early last time. Write that down: this phone may need a real app, or the Colab backup.');
+</script>
+</body>
+</html>
