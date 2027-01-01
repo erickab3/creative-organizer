@@ -64,7 +64,9 @@ function readPicture(file) {
 
 /* ---------- scanning ---------- */
 
+const REF='Reference sheets';
 const labels = {
+ [REF]:'character turnaround reference sheet grid of the same person in front side and back views with headshots and full body poses on a plain background',
  'Fashion sketches':'pencil sketch of fashion models in designer outfits on paper',
  'Horror clowns':'scary evil horror clown with a red nose and creepy face paint',
  'Skeletons':'gothic skeleton skull in a top hat and suit',
@@ -129,12 +131,68 @@ async function words(prompts){
  return out
  }finally{await model.dispose()}
 }
-function classify(emb,vectors){
+function sheetGrid(canvas){
+ const {width:w,height:h}=canvas;
+ if(w<120||w/h<1.15||w/h>2.1)return false;
+ const p=canvas.getContext('2d').getImageData(0,0,w,h).data;
+ function light(x,y){const i=4*(y*w+x);return (p[i]+p[i+1]+p[i+2])/3}
+ function seam(vertical,from,to){
+ const n=vertical?w:h,m=vertical?h:w;
+ for(let a=Math.round(n*from);a<=n*to;a++){
+ let hits=0;
+ for(let b=0;b<m;b++){
+ const at=d=>vertical?light(a+d,b):light(b,a+d);
+ if(at(0)>165&&at(0)>Math.max(at(-4),at(4))+12)hits++;
+ }
+ if(hits>m*.53)return true
+ }
+ return false
+ }
+ return seam(true,.31,.355)&&seam(true,.645,.69)&&seam(false,.28,.53)
+}
+function referenceMatch(emb,vectors,grid){
+ let ref=-Infinity,other=-Infinity;
+ for(const [name,v] of vectors){
+ if(name===REF)ref=Math.max(ref,dot(emb,v));
+ else if(name in labels)other=Math.max(other,dot(emb,v))
+ }
+ return ref>other||(grid&&ref>=other-.055)
+}
+async function sheetVectors(){
+ const cached=await get('meta','vectors');
+ if(cached?.some(([name])=>name===REF))return cached;
+ const extra=await words([...(cached?[]:Object.entries({...labels,...styles}).filter(([n])=>n!==REF)),[REF,labels[REF]],[REF,'photo collage of the same woman from multiple angles face closeups above full length front profile and rear views']]);
+ const vectors=[...(cached||[]),...extra];
+ await tx(['meta'],true,o=>o('meta').put(vectors,'vectors'));
+ return vectors
+}
+async function checkSheets(){
+ if(!items.length||await get('meta','checkedSheets'))return;
+ say('Checking saved pictures for reference sheets…');
+ const vectors=await sheetVectors(),changes=[];
+ for(const i of items){
+ if(i.manual||i.group===REF)continue;
+ let grid=false;
+ if(['Drag & stage','Fashion portraits','Beauty','3D characters','Caricatures','Fashion sketches'].includes(i.group)){
+ try{const im=new Image();im.src=await get('thumb',i.key);await im.decode();
+ const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+ c.getContext('2d').drawImage(im,0,0);grid=sheetGrid(c);c.width=0}catch{}
+ }
+ if(referenceMatch(i.emb,vectors,grid))changes.push({...i,group:REF})
+ }
+ await tx(['items','meta'],true,o=>{
+ for(const i of changes)o('items').put(i,i.key);
+ o('meta').put(true,'checkedSheets')
+ });
+ const keys=new Set(changes.map(i=>i.key));for(const i of items)if(keys.has(i.key))i.group=REF
+}
+function classify(emb,vectors,canvas){
  const ranked=vectors.map(([n,v])=>[n,dot(v,emb)]).sort((a,b)=>b[1]-a[1]);
- const category=ranked.filter(([n])=>n in labels), style=ranked.find(([n])=>n in styles)[0];
+ const category=ranked.filter(([n])=>n in labels&&n!==REF), style=ranked.find(([n])=>n in styles)[0];
  const nearest=items.map(i=>[i,dot(emb,i.emb)]).sort((a,b)=>b[1]-a[1])[0];
  let group=category[0][0];
  if(nearest&&nearest[1]>.91&&category.slice(0,3).some(([n])=>n===nearest[0].group))group=nearest[0].group;
+ if(referenceMatch(emb,vectors,sheetGrid(canvas)))group=REF;
  return {group,style}
 }
 // Discover recurring visual series within each broad folder.
@@ -166,8 +224,7 @@ async function scan(files){
  let added=0,skipped=0,repeat=0,model;
  const known=new Set(items.map(i=>i.key));
  try{
- const vectors=await get('meta','vectors')||await words(Object.entries({...labels,...styles}));
- await tx(['meta'],true,o=>o('meta').put(vectors,'vectors'));
+ const vectors=await sheetVectors();
  say('Opening image model…');await library();
  const proc=await T.AutoProcessor.from_pretrained(M.id,{});
  model=await T[M.vision].from_pretrained(M.id,opts());
@@ -178,8 +235,8 @@ async function scan(files){
  if(known.has(key)){repeat++;continue}
  let pic;try{pic=await readPicture(file)}catch{skipped++;continue}
  const input=await proc(T.RawImage.fromCanvas(pic.canvas).rgb());
- const emb=unit((await model(input))[M.out].data);pic.canvas.width=0;
- const item={key,order:items.length,name:file.name,size:file.size,emb,...classify(emb,vectors)};
+ const emb=unit((await model(input))[M.out].data);
+ const item={key,order:items.length,name:file.name,size:file.size,emb,...classify(emb,vectors,pic.canvas)};pic.canvas.width=0;
  await tx(['items','thumb','original'],true,o=>{
  o('items').put(item,key);o('thumb').put(pic.thumb,key);o('original').put(file.slice(),key)
  });
@@ -277,7 +334,7 @@ $('zip').onclick=()=>run(()=>zip(items));
 $('cancel').onclick=()=>$('edit').close();
 for(const n of Object.keys(labels).sort())$('dest').append(new Option(n,n));
 $('move').onclick=()=>run(async()=>{
- const item={...selection,group:$('dest').value};$('edit').close();
+ const item={...selection,manual:true,group:$('dest').value};$('edit').close();
  await tx(['items'],true,o=>o('items').put(item,item.key));Object.assign(selection,item);revoke();draw();say('Moved to '+item.group)
 });
 document.querySelector('form').onsubmit=e=>{
@@ -297,6 +354,7 @@ request.onerror=()=>$('error').textContent='Storage unavailable. Try a regular b
 request.onsuccess=async()=>{
  db=request.result;
  try{items=(await tx(['items'],false,o=>o('items').getAll())).sort((a,b)=>a.order-b.order);
+ try{await checkSheets()}catch{say("Saved pictures will be checked next time.")}
  draw();say(items.length?items.length+' saved in this browser. Add more anytime.':'Ready for your first mix.');$('files').disabled=false}
  catch(e){$('error').textContent=e.message}
 };
