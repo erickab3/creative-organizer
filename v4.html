@@ -1,0 +1,496 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Creative Organizer · 4</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#181417;color:#fff6ec;font:17px/1.45 system-ui}
+main{max-width:740px;margin:auto;padding:28px 17px calc(90px + env(safe-area-inset-bottom))}
+header,.row,summary{display:flex;align-items:center;gap:12px}header,.row{justify-content:space-between}
+header{letter-spacing:2px;font-size:13px}header,b{color:#f9a9b6;font-weight:700}
+h1{font:normal 40px/1.05 Georgia,serif;margin:23px 0 12px}h2{font-size:22px;margin:26px 0 8px}h3{font-size:17px;margin:16px 0 4px}
+p,.soft{color:#d9c8cc}p{margin:0 0 12px}.soft{font-size:15px}
+button,input,select,a{font:inherit;color:inherit;background:#382d34;border:1px solid #6b555d;border-radius:14px;padding:12px;min-height:46px;max-width:100%}
+button,a,summary,label{cursor:pointer}button:disabled{opacity:.46}
+a{display:block;text-align:center;margin:9px 0}
+input,select{width:100%;accent-color:pink}input::placeholder{color:#c9b6bc}progress{width:100%;accent-color:pink}
+.main,#pick{background:#ffaab7;color:#311820;border-color:#ffaab7;font-weight:700}
+#pick{display:block;border-radius:15px;text-align:center;padding:17px;position:relative;overflow:hidden}
+#files{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#pick:focus-within,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+section,details,dialog{background:#251f24;color:inherit;padding:16px;border:1px solid #43353d;border-radius:20px;margin:12px 0}
+details{padding:12px}details details{background:#2e262c;border-radius:14px}
+summary{font-weight:650;list-style:none}summary::-webkit-details-marker{display:none}
+summary img{width:56px;height:56px;border-radius:12px;object-fit:cover;background:#191518}summary span{flex:1}
+summary:after{content:'+'}details[open]>summary:after{content:'−'}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin:12px 0}
+.grid button{padding:0;overflow:hidden;background:#191518}.grid img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.grid button[aria-pressed=true]{outline:4px solid #ffaab7}
+.ask{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px 0;border-top:1px solid #43353d}
+.ask img{width:96px;height:96px;object-fit:contain;background:#191518;border-radius:12px}.ask div{display:grid;gap:8px}.ask button{text-align:left}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.modes button[aria-pressed=true]{background:#ffaab7;color:#311820}
+dialog{position:fixed;margin:auto;width:min(94%,460px);max-height:92dvh;overflow:auto}dialog::backdrop{background:#000c}
+#preview{width:100%;max-height:38vh;object-fit:contain}.row>button{flex:1}
+#status,#error{color:#ffc0cb;overflow-wrap:anywhere}#out,#like,#matches{scroll-margin:20px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<header>CREATIVE ORGANIZER <b>V.04.1</b></header>
+<h1>Pick any mix.</h1>
+<p>Choose pictures in any order. They get sorted into folders, and each time you fix one, it learns.</p>
+<label id="pick">Choose &amp; sort pictures<input id="files" type="file" multiple accept="image/*" disabled></label>
+<p class="soft" style="margin-top:12px">Start with 25 on Wi-Fi and keep this page open. Your pictures stay on this phone, and Apple Photos is never changed.</p>
+<progress id="bar" max="100" value="0" aria-label="Progress" hidden></progress>
+<div role="status" id="status">Opening your library…</div><p id="error" role="alert"></p>
+<section id="old" hidden><strong id="oldText"></strong><p>They'll be sorted into the new folders. Pictures you moved by hand keep your choice. V.03 stays as it is.</p><button class="main" id="bring">Bring them over</button></section>
+<section id="out" hidden><strong>Save your folders</strong><p>Tap each link, then open the ZIP in Files. The links stop working when you leave this page.</p><div id="links"></div></section>
+<div id="library" hidden>
+<form id="find"><h2>Find a picture</h2><input id="q" required autocomplete="off" enterkeyhint="search" placeholder="Describe what you remember" aria-label="Describe what you remember"><button class="main" style="width:100%;margin-top:8px">Search</button></form>
+<div id="matches"></div>
+<section id="like" hidden></section>
+<section id="unsure" hidden><strong id="unsureText"></strong><p>Optional. Each one is already in its best-guess folder. Tapping an answer teaches the organizer.</p><div id="asks"></div></section>
+<div class="row"><h2>Your folders</h2><b id="total"></b></div><p class="soft" id="fixed"></p>
+<div id="shelves"></div>
+<h2>Save and make room</h2>
+<button id="zip" style="width:100%">Prepare ZIP of all folders</button>
+<p class="soft" id="space" style="margin-top:12px"></p>
+<button id="free" style="width:100%">Remove full-size copies from this page</button>
+<p class="soft" style="margin-top:8px">Do this after saving your ZIPs. Folders, search and small previews stay. Apple Photos is not touched.</p>
+<button id="clear">Clear V.04.1 on this phone</button>
+</div>
+<dialog id="edit" aria-label="Picture"><img id="preview" alt="Selected artwork"><p class="soft" id="tags"></p>
+<button class="main" id="more" style="width:100%">Find more like this</button>
+<h3>Move to</h3><select id="dest" aria-label="Move to folder"></select>
+<div class="row" style="margin-top:12px"><button id="cancel">Close</button><button id="move">Move picture</button></div></dialog>
+</main>
+<script type="module">
+const LIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js';
+const M={id:'Xenova/siglip-base-patch16-224',vision:'SiglipVisionModel',text:'SiglipTextModel',out:'pooler_output'};
+
+/* ========== YOUR FOLDERS ==========
+   'Folder': { 'Subfolder': 'what a picture in it looks like' }
+   Change a description to change the sorting. Then raise LABELS by one. */
+const LABELS=1, REF='Reference sheets', MINE='My collections', UNFINISHED='Unfinished Projects';
+const FOLDERS={
+'Fashion & Beauty':{
+ 'Fashion sketches':'pencil sketch of a fashion model in a designer outfit on paper',
+ 'Fashion illustrations':'fashion illustration of a stylish woman in fashionable clothes',
+ 'Plus-size fashion':'fashion illustration of a curvy plus size woman in a stylish outfit',
+ 'Streetwear':'person in urban streetwear hoodie sneakers and baggy jeans',
+ 'Menswear':'well dressed man in a tailored suit and hat',
+ 'Fashion photography':'editorial fashion magazine photograph of a model posing',
+ 'Glamour portraits':'glamorous portrait of an elegant woman with jewelry',
+ 'Hair & makeup':'close up beauty portrait showing makeup and hairstyle',
+ 'Accessories':'handbag shoes sunglasses or jewelry product picture',
+ 'Fashion dolls':'fashion doll wearing a designer outfit'},
+'Art Styles & Techniques':{
+ 'Pencil & charcoal':'graphite pencil or charcoal drawing with shading',
+ 'Ink & crosshatching':'black pen and ink drawing with crosshatching and stippling dots',
+ 'Watercolor':'loose watercolor painting with washes of color on paper',
+ 'Oil & acrylic':'thick impasto oil painting with palette knife brushstrokes',
+ 'Abstract':'abstract painting of shapes and colors with no clear subject',
+ 'Black & white':'dramatic black and white monochrome artwork',
+ 'Line art':'simple black outline drawing like a coloring book page',
+ 'Pop art & graffiti':'bold pop art or graffiti street art mural',
+ 'Surreal & double exposure':'surreal dreamlike double exposure portrait',
+ 'Psychedelic':'psychedelic swirling neon colored art',
+ 'Afrofuturism':'afrofuturist portrait with futuristic gold metallic armor and technology',
+ 'Collage & mixed media':'mixed media collage of torn paper and textures'},
+'Characters':{
+ [REF]:'character turnaround reference sheet grid of the same person in front side and back views with headshots and full body poses on a plain background',
+ '3D characters':'stylized 3d rendered cartoon character with large eyes',
+ 'Chibi':'cute chibi character with a big head and tiny body',
+ 'Caricatures':'funny exaggerated caricature with a big head and expressive face',
+ 'Cartoons':'flat cartoon character illustration',
+ 'Puppets':'felt hand puppet with fabric skin and button eyes like a television puppet show',
+ 'Monkeys & apes':'monkey or ape with fur wearing clothes or glasses',
+ 'Humanized animals':'animal standing upright dressed in human clothes',
+ 'Urban comic characters':'hip hop style comic book character with attitude',
+ 'Sci-fi & robots':'robot alien or science fiction character in a futuristic city'},
+'Retro & Vintage':{
+ 'Pinups':'vintage 1950s pinup girl illustration',
+ 'Vintage advertisements':'vintage magazine advertisement with bold retro lettering',
+ 'Retro posters':'retro poster with faded colors and old fashioned type',
+ 'Vintage housewives':'1950s housewife in an apron in a retro kitchen',
+ 'Vintage photos':'old faded vintage photograph',
+ '70s to 90s nostalgia':'1970s 1980s or 1990s nostalgic scene with period clothes and boombox'},
+'Horror & Dark Fantasy':{
+ 'Creepy clowns':'scary evil horror clown with a red nose and creepy face paint',
+ 'Skeletons & skulls':'skeleton or skull',
+ 'Haunted carnivals':'creepy haunted carnival at night',
+ 'Gothic':'gothic horror woman in black in a dark candlelit mansion',
+ 'Monsters & demons':'terrifying monster or demon creature with horns and fangs',
+ 'Zombies':'rotting undead zombie',
+ 'Creepy dolls':'creepy broken porcelain doll',
+ 'Haunted places':'abandoned haunted house in the fog',
+ 'Supernatural':'ghostly supernatural figure with glowing eyes'},
+'Yard Art & DIY':{
+ 'Tracing templates':'black and white outline pattern template for cutting out of wood',
+ 'Painted cutouts':'painted plywood yard art cutout standing in a front yard',
+ 'Plans & patterns':'woodworking construction plan with measurements and steps',
+ 'Paint palettes':'paint color chart with labeled color swatches',
+ 'Workshop':'person painting or cutting wood in a workshop'},
+'Memes & Humor':{
+ 'Memes':'internet meme with a big caption over a picture',
+ 'Sassy sayings':'funny sassy quote in large lettering with a character',
+ 'Funny illustrations':'silly humorous cartoon joke',
+ 'Comedy skits':'comedy sketch scene with people making exaggerated funny faces'},
+'Drag & Entertainment':{
+ 'Drag queens':'drag queen performing on stage in a huge wig and heavy theatrical makeup',
+ 'Musicians & singers':'singer or musician performing with a microphone or instrument',
+ 'Hip-hop':'rapper with gold chains hip hop album cover art',
+ 'Dance & theater':'dancers or actors performing on a theater stage',
+ 'Concert posters':'concert or show poster with names and dates'},
+'Culture & History':{
+ 'Black history':'historical scene of the civil rights movement with marchers and signs',
+ 'African heritage':'traditional african clothing kente cloth and village scene',
+ 'Southern & rural life':'rural southern farm life painting with a porch and fields',
+ 'Historical scenes':'historical scene of people in clothing from the 1800s'},
+'Storytelling & Film':{
+ 'Cinematic scenes':'cinematic movie still with dramatic lighting',
+ 'Group scenes':'cinematic film still of a group of people talking together',
+ 'Storyboards':'storyboard with numbered panels showing a sequence of shots',
+ 'Movie posters':'movie poster with a title and dramatic characters',
+ 'Comic panels':'comic book page with panels and speech bubbles'},
+'Design & Merchandise':{
+ 'T-shirt designs':'t shirt graphic design on a plain background',
+ 'Stickers & clipart':'sticker or clipart with a white border',
+ 'Logos & branding':'business logo with a name',
+ 'Typography':'decorative typography lettering design',
+ 'Invitations & flyers':'party invitation or event flyer',
+ 'Patterns & wallpaper':'seamless repeating pattern wallpaper background'},
+'Animals & Nature':{
+ 'Pets':'photograph of a pet cat or dog',
+ 'Wildlife':'wild animal in nature',
+ 'Flowers':'flowers and floral botanical art',
+ 'Landscapes':'painting of a landscape with fields trees and hills',
+ 'Beaches & sunsets':'ocean beach with palm trees at sunset'},
+'Personal Photos':{
+ 'Selfies':'casual smartphone selfie',
+ 'Family & friends':'candid family photo of relatives together',
+ 'Everyday':'ordinary candid smartphone snapshot at home',
+ 'Travel':'travel photo of a tourist place',
+ 'Cars & bikes':'car truck or motorcycle'},
+'Screenshots & Resources':{
+ 'Phone screenshots':'screenshot of a phone app with buttons and text',
+ 'Documents & receipts':'photo or scan of a printed document or receipt',
+ 'Prompts & instructions':'screen full of written text instructions',
+ 'Color palettes':'color palette swatches with hex codes'},
+'Wall Art & Mockups':{
+ 'Framed mockups':'framed art print hanging on a wall in a room mockup',
+ 'Product mockups':'product mockup of a mug shirt or tote bag for an online shop',
+ 'Wall prints':'decorative wall art print with a short inspirational saying'},
+'Holidays & Special Occasions':{
+ 'Christmas':'christmas scene with santa tree and presents',
+ 'Halloween':'halloween scene with pumpkins and costumes',
+ 'Easter':'easter bunny and painted eggs',
+ 'Valentine’s Day':'valentine hearts roses and cupid',
+ 'Birthdays':'birthday cake balloons and party'},
+'Fantasy & Mythology':{
+ 'Mermaids':'mermaid with a fish tail underwater',
+ 'Fairies':'fairy with wings in a magical forest',
+ 'Goddesses':'powerful goddess with a glowing halo and crown',
+ 'Dragons & magic':'dragon or wizard in a magical fantasy world'},
+'Spiritual & Religious Art':{
+ 'Angels':'angel with large white wings',
+ 'Biblical scenes':'religious painting of a biblical scene',
+ 'Faith & prayer':'person praying in church or with a cross'},
+'Children’s Illustrations':{
+ 'Storybook':'children storybook illustration with a friendly character',
+ 'Nursery & learning':'cute nursery art or alphabet learning chart for kids'},
+'Romance & Couples':{
+ 'Couples':'romantic couple embracing',
+ 'Weddings':'bride and groom at a wedding'},
+'Food & Drinks':{
+ 'Cocktails & drinks':'cocktail or drink in a glass',
+ 'Food & desserts':'plate of food or dessert',
+ 'Recipes':'recipe card with ingredients and steps'},
+'Business & Marketing':{
+ 'Ads & promos':'business advertisement with a price and call to action',
+ 'Business cards & social posts':'business card or social media promotional graphic'},
+'Architecture & Interior Design':{
+ 'Houses & buildings':'house or building exterior architecture',
+ 'Rooms & furniture':'interior design of a room with furniture'},
+'Other Artwork':{'Everything else':'artwork of miscellaneous objects'}
+};
+/* A nudge down for folders that grab too much. Techniques should usually be tags,
+   and drag should only win when it is clearly drag, not just glamour. */
+const NUDGE={'Art Styles & Techniques':-.01,'Drag queens':-.012,'Everything else':-.005};
+const EXTRA_REF='photo collage of the same woman from multiple angles face closeups above full length front profile and rear views';
+const STYLES={'Watercolor':'watercolor painting on paper','Pencil':'graphite pencil drawing on paper','Oil paint':'oil painting with thick textured brushstrokes','3D':'3d rendered animated artwork','Photo':'camera photograph','Cartoon':'cartoon illustration','Painterly caricature':'painterly caricature illustration with thick linework and glossy color','Vintage':'vintage retro print','Neon':'neon colored digital illustration','Black & white':'black and white monochrome picture','Ink':'black ink line drawing'};
+const FROM_V3={'Reference sheets':['Characters',REF],'Fashion sketches':['Fashion & Beauty','Fashion sketches'],'Horror clowns':['Horror & Dark Fantasy','Creepy clowns'],'Skeletons':['Horror & Dark Fantasy','Skeletons & skulls'],'Dark fantasy':['Horror & Dark Fantasy','Monsters & demons'],'Drag & stage':['Drag & Entertainment','Drag queens'],'Fashion portraits':['Fashion & Beauty','Fashion illustrations'],'3D characters':['Characters','3D characters'],'Caricatures':['Characters','Caricatures'],'Puppets':['Characters','Puppets'],'Magazine monkeys':['Characters','Monkeys & apes'],'Animals':['Animals & Nature','Wildlife'],'Retro posters':['Retro & Vintage','Retro posters'],'Line art':['Art Styles & Techniques','Line art'],'Black & white':['Art Styles & Techniques','Black & white'],'Comedy skits':['Memes & Humor','Comedy skits'],'Group scenes':['Storytelling & Film','Group scenes'],'Landscape paintings':['Animals & Nature','Landscapes'],'Everyday photos':['Personal Photos','Everyday'],'Screenshots':['Screenshots & Resources','Phone screenshots'],'Food & drinks':['Food & Drinks','Food & desserts'],'Flowers':['Animals & Nature','Flowers'],'Cars & bikes':['Personal Photos','Cars & bikes'],'Architecture':['Architecture & Interior Design','Houses & buildings'],'Interiors':['Architecture & Interior Design','Rooms & furniture'],'Family photos':['Personal Photos','Family & friends'],'Pets':['Animals & Nature','Pets'],'Music':['Drag & Entertainment','Musicians & singers'],'Celebrations':['Holidays & Special Occasions','Birthdays'],'Beauty':['Fashion & Beauty','Hair & makeup'],'Comics':['Storytelling & Film','Comic panels'],'Places':['Personal Photos','Travel'],'Documents':['Screenshots & Resources','Documents & receipts'],'Designs':['Design & Merchandise','T-shirt designs'],'Sci-fi':['Characters','Sci-fi & robots'],'Other artwork':['Other Artwork','Everything else']};
+
+/* ---------- basics ---------- */
+const $=id=>document.getElementById(id),say=t=>$('status').textContent=t;
+const el=(tag,t='',cls='')=>Object.assign(document.createElement(tag),{textContent:t,className:cls});
+const idOf=(g,s)=>g+' › '+s, count=(n,w)=>n+' '+w+(n===1?'':'s');
+let T,db,v3=null,items=[],vec=null,busy=false,urls=[],chosen=null,open=new Set(),saved=false;
+function unit(a){let n=0;for(const x of a)n+=x*x;n=Math.sqrt(n)||1;return Float32Array.from(a,x=>x/n)}
+function dot(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s}
+function tx(names,write,fn,base=db){return new Promise((ok,bad)=>{
+ const t=base.transaction(names,write?'readwrite':'readonly');let r;
+ t.onabort=()=>bad(t.error||Error('Storage unavailable'));t.oncomplete=()=>ok(r?.result);
+ try{r=fn(n=>t.objectStore(n))}catch(e){bad(e);t.abort()}})}
+const get=(s,k,base=db)=>tx([s],false,o=>o(s).get(k),base);
+async function original(k){const x=await get('original',k)||(v3?await get('original',k,v3).catch(()=>null):null);return x instanceof ArrayBuffer?new Blob([x]):x}
+async function keep(item,thumb,file){                 // some browsers refuse to store files: try the file, then its raw data, then no full-size copy
+ const put=full=>tx(['items','thumb','original'],true,o=>{o('items').put({...item,emb:Array.from(item.emb),color:Array.from(item.color)},item.key);o('thumb').put(thumb,item.key);if(full)o('original').put(full,item.key)});
+ try{await put(await file.arrayBuffer());return true}
+ catch(e){if(e.name!=='DataCloneError')throw e;await put(null);return false}
+}
+
+const opts=()=>({dtype:'q8',device:'wasm'});
+async function library(){
+ if(!T){
+  T=await import(LIB);T.env.allowLocalModels=false;
+  const wasm=T.env.backends?.onnx?.wasm;
+  if(wasm){wasm.proxy=false;wasm.numThreads=1}
+ }
+ return T
+}
+async function words(list,each){
+ await library();const tok=await T.AutoTokenizer.from_pretrained(M.id),model=await T[M.text].from_pretrained(M.id,opts());
+ try{for(const [n,x] of list.entries()){const r=await model(tok([x.q.toLowerCase()],{padding:'max_length',truncation:true}));await each({...x,v:unit(r[M.out].data)},n)}}
+ finally{await model.dispose()}
+}
+async function vectors(){
+ if(vec)return vec;
+ const want=[];
+ for(const [g,subs] of Object.entries(FOLDERS))for(const [s,q] of Object.entries(subs))want.push({kind:'folder',g,s,q});
+ want.push({kind:'ref',s:REF,q:FOLDERS.Characters[REF]},{kind:'ref',s:REF+' 2',q:EXTRA_REF});
+ for(const [s,q] of Object.entries(STYLES))want.push({kind:'style',s,q});
+ const key='vectors-'+LABELS,cache=await get('meta',key),have=typeof cache==='string'?JSON.parse(cache):cache||[];      // picks up where it stopped if the page closed
+ const need=want.filter(w=>!have.some(h=>h.kind===w.kind&&h.g===w.g&&h.s===w.s&&h.q===w.q));
+ if(need.length)await words(need,async(x,n)=>{
+  have.push(x);say(`Learning your folders (one time): ${n+1} of ${need.length}`);$('bar').value=(n+1)/need.length*100;
+  if(n%20===19||n===need.length-1)await tx(['meta'],true,o=>o('meta').put(JSON.stringify(have,(k,v)=>k==='v'?Array.from(v):v),key));
+ });
+ return vec=want.map(w=>have.find(h=>h.kind===w.kind&&h.g===w.g&&h.s===w.s&&h.q===w.q));
+}
+
+/* ---------- reading a picture ---------- */
+function load(src){return new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>bad(Error('unreadable'));im.src=src})}
+function colors(c){                                   // rough color fingerprint, 64 buckets
+ const s=document.createElement('canvas');s.width=s.height=32;const g=s.getContext('2d',{willReadFrequently:true});g.drawImage(c,0,0,32,32);
+ const p=g.getImageData(0,0,32,32).data,h=new Float32Array(64);
+ for(let i=0;i<p.length;i+=4)h[(p[i]>>6)*16+(p[i+1]>>6)*4+(p[i+2]>>6)]++;
+ return unit(h.map(Math.sqrt));
+}
+async function paint(src){
+ const im=await load(src),k=Math.min(1,384/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+ c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+ const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return c;
+}
+function sheetGrid(canvas){                           // looks for the light seams of a multi-view grid (from V.03)
+ const {width:w,height:h}=canvas;if(w<120||w/h<1.15||w/h>2.1)return false;
+ const p=canvas.getContext('2d').getImageData(0,0,w,h).data;
+ const light=(x,y)=>{const i=4*(y*w+x);return (p[i]+p[i+1]+p[i+2])/3};
+ function seam(vertical,from,to){const n=vertical?w:h,m=vertical?h:w;
+  for(let a=Math.round(n*from);a<=n*to;a++){let hits=0;
+   for(let b=0;b<m;b++){const at=d=>vertical?light(a+d,b):light(b,a+d);if(at(0)>165&&at(0)>Math.max(at(-4),at(4))+12)hits++}
+   if(hits>m*.53)return true}
+  return false}
+ return seam(true,.31,.355)&&seam(true,.645,.69)&&seam(false,.28,.53);
+}
+
+/* ---------- deciding the folder ---------- */
+function classify(i,taught){
+ const score=new Map();let ref=-9,best=-9;
+ for(const x of vec){const s=dot(x.v,i.emb);
+  if(x.kind==='ref'||x.s===REF){ref=Math.max(ref,s);continue}
+  if(x.kind==='style')continue;
+  best=Math.max(best,s);
+  score.set(idOf(x.g,x.s),{g:x.g,s:x.s,n:s+(NUDGE[x.s]??NUDGE[x.g]??0)});
+ }
+ const refWins=ref>best||(i.grid&&ref>=best-.055);
+ score.set(idOf('Characters',REF),{g:'Characters',s:REF,n:refWins?best+.03:ref-.02});
+ for(const t of taught){                              // pictures you placed by hand pull look-alikes toward them
+  const near=dot(t.emb,i.emb);if(near<.78||t.key===i.key)continue;
+  const id=idOf(t.group,t.sub),base=score.get(id)||{g:t.group,s:t.sub,n:best-.04};
+  const lift=base.n0===undefined?base.n:base.n0;
+  score.set(id,{...base,n0:lift,n:Math.max(base.n,lift+.35*(near-.78),near>=.93?best+near*.1:-9)});   // almost the same picture always follows
+ }
+ const top=[...score.values()].sort((a,b)=>b.n-a.n),first=top[0],rival=top.find(x=>x.g!==first.g);
+ const style=vec.filter(x=>x.kind==='style').map(x=>[x.s,dot(x.v,i.emb)]).sort((a,b)=>b[1]-a[1])[0][0];
+ const tags=[...new Set([style,...top.slice(1).filter(x=>x.n>first.n-.02&&x.s!==REF&&x.s!=='Everything else').slice(0,4).map(x=>x.s)])];
+ return {group:first.g,sub:first.s,tags,style,unsure:!!rival&&first.n-rival.n<.004,guesses:top.slice(0,3).map(x=>[x.g,x.s])};
+}
+const lessons=()=>items.filter(i=>i.manual);
+async function resort(){                              // only pictures you have not placed yourself can move
+ await vectors();const taught=lessons(),changed=[];let moved=0;
+ for(const i of items){const r=classify(i,taught);
+  if(i.manual){Object.assign(i,{tags:r.tags,style:r.style});continue}
+  if(r.group!==i.group||r.sub!==i.sub)moved++;
+  Object.assign(i,r);changed.push(i)}
+ await tx(['items'],true,o=>{for(const i of changed)o('items').put(i,i.key)});
+ return moved;
+}
+async function place(list,group,sub){
+ for(const i of list)Object.assign(i,{group,sub,manual:true,unsure:false});
+ await tx(['items'],true,o=>{for(const i of list)o('items').put(i,i.key)});
+ const moved=await resort();revoke();saved=false;draw();
+ say(`Moved to ${group} › ${sub}.`+(moved?` I also moved ${count(moved,'similar picture')}.`:''));
+}
+
+/* ---------- adding pictures ---------- */
+async function scan(files){
+ let added=0,skipped=0,repeat=0,nofull=0,model;const known=new Set(items.map(i=>i.key));
+ try{
+  say('Preparing folders. The first model download can take a few minutes…');await vectors();say('Opening the picture model…');await library();
+  const proc=await T.AutoProcessor.from_pretrained(M.id,{});model=await T[M.vision].from_pretrained(M.id,opts());
+  const taught=lessons();
+  for(const [n,file] of files.entries()){
+   say(`Sorting ${n+1} of ${files.length}`);$('bar').value=n/files.length*100;
+   if(file.type.startsWith('video/')||file.size>1e8){skipped++;continue}
+   const key=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+   if(known.has(key)){repeat++;continue}
+   const url=URL.createObjectURL(file);let c;
+   try{c=await paint(url)}catch{skipped++;continue}finally{URL.revokeObjectURL(url)}
+   const emb=unit((await model(await proc(T.RawImage.fromCanvas(c).rgb())))[M.out].data);
+   const item={key,order:items.length,name:file.name,size:file.size,emb,color:colors(c),grid:sheetGrid(c)};
+   Object.assign(item,classify(item,taught));
+   const thumb=c.toDataURL('image/jpeg',.8);c.width=0;
+   if(!await keep(item,thumb,file))nofull++;
+   items.push(item);known.add(key);added++;saved=false;
+   await new Promise(r=>setTimeout(r,20));
+  }
+  say(`${added} added.`+(repeat?` ${repeat} already here.`:'')+(skipped?` ${skipped} skipped (video, damaged or too big).`:'')+(nofull?` ${nofull} sorted without a full-size copy, so they can't go in a ZIP.`:''));
+ }finally{try{await model?.dispose()}catch{}draw()}
+}
+async function bring(){
+ const list=await tx(['items'],false,o=>o('items').getAll(),v3),known=new Set(items.map(i=>i.key));let n=0;
+ await vectors();
+ for(const old of list){
+  say(`Bringing over ${++n} of ${list.length}`);$('bar').value=n/list.length*100;if(known.has(old.key))continue;
+  const thumb=await get('thumb',old.key,v3);if(!thumb)continue;
+  let c;try{c=await paint(thumb)}catch{continue}
+  const i={key:old.key,order:items.length,name:old.name,size:old.size,emb:Float32Array.from(old.emb),color:colors(c),grid:sheetGrid(c)};c.width=0;
+  const to=old.manual&&FROM_V3[old.group];
+  if(to)Object.assign(i,{group:to[0],sub:to[1],manual:true,unsure:false,tags:[],guesses:[]});
+  else Object.assign(i,classify(i,[]));
+  await tx(['items','thumb'],true,o=>{o('items').put(i,i.key);o('thumb').put(thumb,i.key)});items.push(i);
+ }
+ await resort();draw();say(`${count(items.length,'picture')} ready in the new folders.`);
+}
+
+/* ---------- find more like this ---------- */
+const MODES={style:'Same style',character:'Same character',subject:'Same subject',collection:'Same collection'};
+function likeScores(seed,mode){
+ if(mode==='character')return i=>dot(seed.emb,i.emb);
+ if(mode==='collection')return i=>.7*dot(seed.emb,i.emb)+.3*dot(seed.color,i.color);
+ const axes=vec.filter(x=>mode==='style'?x.kind==='style'||x.g==='Art Styles & Techniques':x.kind==='folder'&&x.g!=='Art Styles & Techniques');
+ const mean=axes.map(a=>items.reduce((s,i)=>s+dot(a.v,i.emb),0)/items.length);
+ const look=i=>unit(axes.map((a,n)=>dot(a.v,i.emb)-mean[n])),me=look(seed);
+ return i=>mode==='style'?.75*dot(me,look(i))+.25*dot(seed.color,i.color):dot(me,look(i));
+}
+async function like(seed,mode='character'){
+ await vectors();const score=likeScores(seed,mode),picked=new Set();
+ const list=items.filter(i=>i!==seed).map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1]).slice(0,24).map(x=>x[0]);
+ const box=$('like'),modes=el('div','','modes'),grid=el('div','','grid'),name=el('input'),go=el('button','Put them together','main'),close=el('button','Close');
+ for(const [k,t] of Object.entries(MODES)){const b=el('button',t);b.setAttribute('aria-pressed',k===mode);b.onclick=()=>run(()=>like(seed,k));modes.append(b)}
+ const label=()=>{go.textContent=picked.size?`Put ${count(picked.size+1,'picture')} together`:'Tap the ones that belong';go.disabled=!picked.size};
+ for(const i of list){const b=el('button');b.setAttribute('aria-pressed',false);b.append(picture(i));
+  b.onclick=()=>{picked.has(i)?picked.delete(i):picked.add(i);b.setAttribute('aria-pressed',picked.has(i));label()};grid.append(b)}
+ name.placeholder='Name this group';name.setAttribute('aria-label','Name this group');name.maxLength=60;label();
+ go.onclick=()=>{const t=name.value.trim().replace(/[\/\\:]/g,' ');if(!t){name.focus();say('Give the group a name first.');return}box.hidden=true;run(()=>place([seed,...picked],MINE,t))};
+ close.onclick=()=>box.hidden=true;
+ const me=picture(seed);me.style.cssText='width:110px;height:110px;object-fit:contain;display:block;margin:10px 0';
+ const foot=el('div','','row');foot.style.marginTop='10px';foot.append(close,go);
+ box.replaceChildren(el('strong','More like this'),me,modes,list.length?grid:el('p','Add more pictures first.'),name,foot);
+ box.hidden=false;box.scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- showing the library ---------- */
+function picture(i){const im=new Image();im.alt=i.name;get('thumb',i.key).then(s=>{if(s)im.src=s});return im}
+async function show(i){chosen=i;fillDest();$('dest').value=idOf(i.group,i.sub);$('tags').textContent='Tags: '+(i.tags?.join(', ')||'none');$('preview').src=await get('thumb',i.key)||'';$('edit').showModal()}
+function gallery(list,root){
+ let n=0;const grid=el('div','','grid'),more=el('button','Show more');root.append(grid,more);
+ const page=()=>{for(const i of list.slice(n,n+24)){const b=el('button');b.append(picture(i));b.onclick=()=>{if(!busy)show(i)};grid.append(b)}n+=24;more.hidden=n>=list.length};
+ more.onclick=page;page();
+}
+function groupBy(list,f){const m=new Map();for(const i of list){const k=f(i);m.has(k)?m.get(k).push(i):m.set(k,[i])}return [...m].sort((a,b)=>b[1].length-a[1].length)}
+function shelf(title,list,id,fill){
+ const d=el('details'),s=el('summary'),body=el('div');s.append(picture(list[0]),el('span',title),el('b',list.length));d.append(s,body);
+ d.ontoggle=()=>{if(d.open){open.add(id);if(!body.childNodes.length)fill(body)}else open.delete(id)};
+ if(open.has(id))d.open=true;return d;
+}
+function draw(){
+ $('library').hidden=!items.length;$('matches').replaceChildren();$('shelves').replaceChildren();$('like').hidden=true;
+ $('total').textContent=count(items.length,'picture');
+ const fixed=lessons().length;$('fixed').textContent=fixed?`You placed ${fixed} by hand. The rest were sorted for you.`:'Tap a folder to open it. Tap a picture to move it or find more like it.';
+ for(const [g,list] of groupBy(items,i=>i.group))$('shelves').append(shelf(g,list,g,body=>{
+  const save=el('button','Prepare ZIP of this folder');save.onclick=()=>run(()=>zip(list));body.append(save);
+  for(const [s,part] of groupBy(list,i=>i.sub))body.append(shelf(s,part,idOf(g,s),b=>gallery(part,b)));
+ }));
+ const ask=items.filter(i=>i.unsure&&!i.manual);$('unsure').hidden=!ask.length;$('unsureText').textContent=`${count(ask.length,'picture')} I'm not sure about`;
+ $('asks').replaceChildren(...ask.slice(0,5).map(i=>{const r=el('div','','ask'),c=el('div');
+  for(const [g,s] of i.guesses){const b=el('button',idOf(g,s));b.onclick=()=>run(()=>place([i],g,s));c.append(b)}
+  const o=el('button','Somewhere else…');o.onclick=()=>{if(!busy)show(i)};c.append(o);r.append(picture(i),c);return r}));
+ if(ask.length>5)$('asks').append(el('p',`${ask.length-5} more after these.`));
+ space();
+}
+async function space(){try{const e=await navigator.storage.estimate();$('space').textContent=`This site is using about ${e.usage>1e9?(e.usage/1e9).toFixed(1)+' GB':Math.round(e.usage/1e6)+' MB'} on your phone.`}catch{$('space').textContent=''}}
+function fillDest(){
+ const mine=[...new Set(items.filter(i=>i.group===MINE).map(i=>i.sub))].sort(),all={...FOLDERS,[UNFINISHED]:{'Works in progress':1}};
+ if(mine.length)all[MINE]=Object.fromEntries(mine.map(s=>[s,1]));
+ $('dest').replaceChildren(...Object.entries(all).map(([g,subs])=>{const o=document.createElement('optgroup');o.label=g;for(const s of Object.keys(subs))o.append(new Option(s,idOf(g,s)));return o}));
+}
+
+/* ---------- ZIP (from V.03) ---------- */
+const table=Uint32Array.from({length:256},(_,c)=>{for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);return c});
+function pack(...v){const b=[];for(let [n,size] of v)for(let i=0;i<size;i++){b.push(n&255);n>>>=8}return new Uint8Array(b)}
+async function archive(entries){
+ const body=[],dir=[];let at=0,len=0;
+ for(const [path,blob] of entries){let c=0xffffffff;
+  for(let p=0;p<blob.size;p+=1048576){const buf=new Uint8Array(await blob.slice(p,p+1048576).arrayBuffer());for(const b of buf)c=(c>>>8)^table[(c^b)&255]}
+  const name=new TextEncoder().encode(path),shared=pack([20,2],[2048,2],[0,2],[0,2],[33,2],[~c,4],[blob.size,4],[blob.size,4],[name.length,2],[0,2]);
+  body.push(pack([0x04034b50,4]),shared,name,blob);dir.push(pack([0x02014b50,4],[20,2]),shared,pack([0,4],[0,4],[0,2],[at,4]),name);
+  len+=46+name.length;at+=30+name.length+blob.size}
+ return new Blob([...body,...dir,pack([0x06054b50,4],[0,4],[entries.length,2],[entries.length,2],[len,4],[at,4],[0,2])],{type:'application/zip'});
+}
+function revoke(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[];$('links').replaceChildren();$('out').hidden=true}
+async function zip(list){
+ revoke();let block=[],size=0,n=0,missing=0;
+ async function flush(){if(!block.length)return;const url=URL.createObjectURL(await archive(block));urls.push(url);
+  const a=el('a',`Download ZIP ${urls.length} · ${count(block.length,'picture')}`);a.href=url;a.download=`Creative-${Date.now()}-${urls.length}.zip`;$('links').append(a);$('out').hidden=false;block=[];size=0}
+ for(const [g,part] of groupBy(list,i=>i.group))for(const [s,pics] of groupBy(part,i=>i.sub))for(const i of pics){
+  const blob=await original(i.key);if(!blob){missing++;continue}
+  if(size+blob.size>9e7||block.length>=200)await flush();
+  size+=blob.size;block.push([`${g}/${s}/${String(++n).padStart(4,'0')}-${i.name.replace(/[^a-zA-Z0-9._ -]/g,'_').slice(-110)}`,blob]);say(`Preparing folders: ${n} of ${list.length}`)}
+ await flush();
+ if(list===items&&n)saved=true;
+ say((n?'Ready. Save each ZIP.':'Nothing to save.')+(missing?` ${missing} left out because their full-size copies were removed.`:''));if(n)$('out').scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- buttons ---------- */
+async function run(fn){
+ if(busy)return;busy=true;$('error').textContent='';$('files').disabled=true;$('bar').hidden=false;$('bar').value=0;let lock;
+ try{try{lock=await navigator.wakeLock?.request('screen')}catch{}await fn()}
+ catch(e){const step=$('status').textContent;console.error(e);say(items.length?count(items.length,'picture')+' saved here.':'');$('error').textContent=e?.name==='QuotaExceededError'?'This phone is out of room for the page. Save your ZIPs, then remove the full-size copies.':'Stopped at '+step+' — '+e.name+' '+e.message+' (v4.1). Open the published page in Safari and retry.';$('error').scrollIntoView()}
+ finally{lock?.release().catch(()=>{});busy=false;$('files').disabled=false;$('bar').hidden=true}
+}
+$('files').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length){revoke();navigator.storage?.persist?.().catch(()=>{});run(()=>scan(f))}};
+$('bring').onclick=()=>run(async()=>{$('old').hidden=true;try{await bring()}catch(e){$('old').hidden=false;throw e}});
+$('zip').onclick=()=>run(()=>zip(items));
+$('cancel').onclick=()=>$('edit').close();
+$('move').onclick=()=>{const [g,s]=$('dest').value.split(' › ');$('edit').close();run(()=>place([chosen],g,s))};
+$('more').onclick=()=>{$('edit').close();run(()=>like(chosen))};
+$('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();run(async()=>{
+ say('Searching…');let v;const ask=q.toLowerCase().replace(/^(please )?(find|show me|show|search for|look for)\s+/,'').replace(/^(all )?(of )?my\s+/,'');
+ await words([{q:ask}],x=>{v=x.v});
+ const terms=ask.split(/\W+/).filter(w=>w.length>3).map(w=>w.replace(/s$/,''));
+ const score=i=>{const text=[i.group,i.sub,...(i.tags||[])].join(' ').toLowerCase();return dot(i.emb,v)+Math.min(.02,.01*terms.filter(w=>text.includes(w)).length)};
+ const best=items.map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
+ $('matches').replaceChildren(el('h3','Closest matches'));gallery(best,$('matches'));say('Search finished.');$('matches').scrollIntoView({behavior:'smooth'})})};
+$('free').onclick=()=>{if(!busy&&confirm((saved?'':'You have not prepared a ZIP of everything since your last change. ')+'Remove the full-size copies kept by this page? You will not be able to make ZIPs of these pictures again unless you add them again. Apple Photos is not touched.'))run(async()=>{await tx(['original'],true,o=>o('original').clear());revoke();draw();say('Full-size copies removed. Folders and search still work.')})};
+$('clear').onclick=()=>{if(!busy&&confirm('Remove everything in V.04.1, including your corrections? V.03 and Apple Photos are not touched.'))run(async()=>{await tx(['items','thumb','original'],true,o=>{for(const s of ['items','thumb','original'])o(s).clear()});revoke();items=[];open.clear();draw();say('V.04.1 cleared.');await offer()})};
+
+/* ---------- start ---------- */
+function openDb(name,make){return new Promise((ok,bad)=>{const r=indexedDB.open(name,1);
+ r.onupgradeneeded=()=>make?['items','thumb','original','meta'].forEach(n=>r.result.createObjectStore(n)):r.transaction.abort();   // never create V.03's storage
+ r.onsuccess=()=>ok(r.result);r.onerror=e=>{e.preventDefault();bad(r.error)}})}
+async function offer(){if(!v3)return;const keys=await tx(['items'],false,o=>o('items').getAllKeys(),v3),known=new Set(items.map(i=>i.key)),n=keys.filter(k=>!known.has(k)).length;
+ $('old').hidden=!n;$('oldText').textContent=`You have ${count(n,'picture')} in V.03`}
+try{
+ db=await openDb('creative-v4',true);
+ v3=await openDb('creative-v3',false).catch(()=>null);
+ items=(await tx(['items'],false,o=>o('items').getAll())).sort((a,b)=>a.order-b.order);
+ draw();say(items.length?count(items.length,'picture')+' saved here. Add more anytime.':'Ready for your first mix.');$('files').disabled=false;await offer();
+}catch(e){$('error').textContent='Storage is not available. Open this in a regular Safari tab, not a private one.'}
+</script></body></html>
