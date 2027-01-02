@@ -31,7 +31,7 @@ dialog{position:fixed;margin:auto;width:min(94%,460px);max-height:92dvh;overflow
 #status,#error{color:#ffc0cb;overflow-wrap:anywhere}#out,#like,#matches{scroll-margin:20px}
 [hidden]{display:none!important}
 </style></head><body><main>
-<header>CREATIVE ORGANIZER <b>V.04.1</b></header>
+<header>CREATIVE ORGANIZER <b>V.04.2</b></header>
 <h1>Pick any mix.</h1>
 <p>Choose pictures in any order. They get sorted into folders, and each time you fix one, it learns.</p>
 <label id="pick">Choose &amp; sort pictures<input id="files" type="file" multiple accept="image/*" disabled></label>
@@ -41,7 +41,7 @@ dialog{position:fixed;margin:auto;width:min(94%,460px);max-height:92dvh;overflow
 <section id="old" hidden><strong id="oldText"></strong><p>They'll be sorted into the new folders. Pictures you moved by hand keep your choice. V.03 stays as it is.</p><button class="main" id="bring">Bring them over</button></section>
 <section id="out" hidden><strong>Save your folders</strong><p>Tap each link, then open the ZIP in Files. The links stop working when you leave this page.</p><div id="links"></div></section>
 <div id="library" hidden>
-<form id="find"><h2>Find a picture</h2><input id="q" required autocomplete="off" enterkeyhint="search" placeholder="Describe what you remember" aria-label="Describe what you remember"><button class="main" style="width:100%;margin-top:8px">Search</button></form>
+<button id="teach" style="width:100%">Teach My Organizer</button><section hidden id="lesson"></section><form id="find"><h2>Find a picture</h2><input id="q" required autocomplete="off" enterkeyhint="search" placeholder="Describe what you remember" aria-label="Describe what you remember"><button class="main" style="width:100%;margin-top:8px">Search</button></form>
 <div id="matches"></div>
 <section id="like" hidden></section>
 <section id="unsure" hidden><strong id="unsureText"></strong><p>Optional. Each one is already in its best-guess folder. Tapping an answer teaches the organizer.</p><div id="asks"></div></section>
@@ -52,7 +52,7 @@ dialog{position:fixed;margin:auto;width:min(94%,460px);max-height:92dvh;overflow
 <p class="soft" id="space" style="margin-top:12px"></p>
 <button id="free" style="width:100%">Remove full-size copies from this page</button>
 <p class="soft" style="margin-top:8px">Do this after saving your ZIPs. Folders, search and small previews stay. Apple Photos is not touched.</p>
-<button id="clear">Clear V.04.1 on this phone</button>
+<button id="clear">Clear V.04.2 on this phone</button>
 </div>
 <dialog id="edit" aria-label="Picture"><img id="preview" alt="Selected artwork"><p class="soft" id="tags"></p>
 <button class="main" id="more" style="width:100%">Find more like this</button>
@@ -66,7 +66,7 @@ const M={id:'Xenova/siglip-base-patch16-224',vision:'SiglipVisionModel',text:'Si
 /* ========== YOUR FOLDERS ==========
    'Folder': { 'Subfolder': 'what a picture in it looks like' }
    Change a description to change the sorting. Then raise LABELS by one. */
-const LABELS=1, REF='Reference sheets', MINE='My collections', UNFINISHED='Unfinished Projects';
+const LABELS=2, REF='Reference sheets', MINE='My collections', UNFINISHED='Unfinished Projects';
 const FOLDERS={
 'Fashion & Beauty':{
  'Fashion sketches':'pencil sketch of a fashion model in a designer outfit on paper',
@@ -104,7 +104,11 @@ const FOLDERS={
  'Urban comic characters':'hip hop style comic book character with attitude',
  'Sci-fi & robots':'robot alien or science fiction character in a futuristic city'},
 'Retro & Vintage':{
- 'Pinups':'vintage 1950s pinup girl illustration',
+ 'Cartoon pinups':'full body cartoon pinup woman in a playful posed vintage swimsuit illustration, thick black outlines and flat colors',
+ 'Classic painted pinups':'painted 1950s calendar pin-up woman in a playful full length glamour pose wearing heels',
+ 'Vintage portrait illustrations':'vintage illustrated head and shoulders portrait of a smiling woman with curled hair, painterly face close up',
+ 'Retro fashion illustrations':'fashion portrait of a stylish woman modeling a jacket, jeans or a graphic T-shirt',
+ 'Retro lifestyle':'retro lifestyle scene with a person posing outdoors beside a vintage car',
  'Vintage advertisements':'vintage magazine advertisement with bold retro lettering',
  'Retro posters':'retro poster with faded colors and old fashioned type',
  'Vintage housewives':'1950s housewife in an apron in a retro kitchen',
@@ -211,7 +215,7 @@ const FOLDERS={
 };
 /* A nudge down for folders that grab too much. Techniques should usually be tags,
    and drag should only win when it is clearly drag, not just glamour. */
-const NUDGE={'Art Styles & Techniques':-.01,'Drag queens':-.012,'Everything else':-.005};
+const NUDGE={'Cartoon pinups':-.006,'Classic painted pinups':-.009,'Art Styles & Techniques':-.01,'Drag queens':-.012,'Everything else':-.005};
 const EXTRA_REF='photo collage of the same woman from multiple angles face closeups above full length front profile and rear views';
 const STYLES={'Watercolor':'watercolor painting on paper','Pencil':'graphite pencil drawing on paper','Oil paint':'oil painting with thick textured brushstrokes','3D':'3d rendered animated artwork','Photo':'camera photograph','Cartoon':'cartoon illustration','Painterly caricature':'painterly caricature illustration with thick linework and glossy color','Vintage':'vintage retro print','Neon':'neon colored digital illustration','Black & white':'black and white monochrome picture','Ink':'black ink line drawing'};
 const FROM_V3={'Reference sheets':['Characters',REF],'Fashion sketches':['Fashion & Beauty','Fashion sketches'],'Horror clowns':['Horror & Dark Fantasy','Creepy clowns'],'Skeletons':['Horror & Dark Fantasy','Skeletons & skulls'],'Dark fantasy':['Horror & Dark Fantasy','Monsters & demons'],'Drag & stage':['Drag & Entertainment','Drag queens'],'Fashion portraits':['Fashion & Beauty','Fashion illustrations'],'3D characters':['Characters','3D characters'],'Caricatures':['Characters','Caricatures'],'Puppets':['Characters','Puppets'],'Magazine monkeys':['Characters','Monkeys & apes'],'Animals':['Animals & Nature','Wildlife'],'Retro posters':['Retro & Vintage','Retro posters'],'Line art':['Art Styles & Techniques','Line art'],'Black & white':['Art Styles & Techniques','Black & white'],'Comedy skits':['Memes & Humor','Comedy skits'],'Group scenes':['Storytelling & Film','Group scenes'],'Landscape paintings':['Animals & Nature','Landscapes'],'Everyday photos':['Personal Photos','Everyday'],'Screenshots':['Screenshots & Resources','Phone screenshots'],'Food & drinks':['Food & Drinks','Food & desserts'],'Flowers':['Animals & Nature','Flowers'],'Cars & bikes':['Personal Photos','Cars & bikes'],'Architecture':['Architecture & Interior Design','Houses & buildings'],'Interiors':['Architecture & Interior Design','Rooms & furniture'],'Family photos':['Personal Photos','Family & friends'],'Pets':['Animals & Nature','Pets'],'Music':['Drag & Entertainment','Musicians & singers'],'Celebrations':['Holidays & Special Occasions','Birthdays'],'Beauty':['Fashion & Beauty','Hair & makeup'],'Comics':['Storytelling & Film','Comic panels'],'Places':['Personal Photos','Travel'],'Documents':['Screenshots & Resources','Documents & receipts'],'Designs':['Design & Merchandise','T-shirt designs'],'Sci-fi':['Characters','Sci-fi & robots'],'Other artwork':['Other Artwork','Everything else']};
@@ -301,10 +305,10 @@ function classify(i,taught){
  const refWins=ref>best||(i.grid&&ref>=best-.055);
  score.set(idOf('Characters',REF),{g:'Characters',s:REF,n:refWins?best+.03:ref-.02});
  for(const t of taught){                              // pictures you placed by hand pull look-alikes toward them
-  const near=dot(t.emb,i.emb);if(near<.78||t.key===i.key)continue;
+  const near=dot(t.emb,i.emb);if(near<.76||t.key===i.key)continue;
   const id=idOf(t.group,t.sub),base=score.get(id)||{g:t.group,s:t.sub,n:best-.04};
   const lift=base.n0===undefined?base.n:base.n0;
-  score.set(id,{...base,n0:lift,n:Math.max(base.n,lift+.35*(near-.78),near>=.93?best+near*.1:-9)});   // almost the same picture always follows
+  score.set(id,{...base,n0:lift,n:Math.max(base.n,lift+.46*(near-.76),near>=.93?best+near*.1:-9)});   // almost the same picture always follows
  }
  const top=[...score.values()].sort((a,b)=>b.n-a.n),first=top[0],rival=top.find(x=>x.g!==first.g);
  const style=vec.filter(x=>x.kind==='style').map(x=>[x.s,dot(x.v,i.emb)]).sort((a,b)=>b[1]-a[1])[0][0];
@@ -410,13 +414,13 @@ function shelf(title,list,id,fill){
  d.ontoggle=()=>{if(d.open){open.add(id);if(!body.childNodes.length)fill(body)}else open.delete(id)};
  if(open.has(id))d.open=true;return d;
 }
-function draw(){
+function draw(){ $('lesson').hidden=true;$('lesson').replaceChildren();
  $('library').hidden=!items.length;$('matches').replaceChildren();$('shelves').replaceChildren();$('like').hidden=true;
  $('total').textContent=count(items.length,'picture');
  const fixed=lessons().length;$('fixed').textContent=fixed?`You placed ${fixed} by hand. The rest were sorted for you.`:'Tap a folder to open it. Tap a picture to move it or find more like it.';
  for(const [g,list] of groupBy(items,i=>i.group))$('shelves').append(shelf(g,list,g,body=>{
   const save=el('button','Prepare ZIP of this folder');save.onclick=()=>run(()=>zip(list));body.append(save);
-  for(const [s,part] of groupBy(list,i=>i.sub))body.append(shelf(s,part,idOf(g,s),b=>gallery(part,b)));
+  for(const [s,part] of groupBy(list,i=>i.sub))body.append(shelf(s,part,idOf(g,s),b=>{const teachButton=el('button','Teach from this folder');teachButton.onclick=()=>teach(part);b.append(teachButton);gallery(part,b)}));
  }));
  const ask=items.filter(i=>i.unsure&&!i.manual);$('unsure').hidden=!ask.length;$('unsureText').textContent=`${count(ask.length,'picture')} I'm not sure about`;
  $('asks').replaceChildren(...ask.slice(0,5).map(i=>{const r=el('div','','ask'),c=el('div');
@@ -428,7 +432,7 @@ function draw(){
 async function space(){try{const e=await navigator.storage.estimate();$('space').textContent=`This site is using about ${e.usage>1e9?(e.usage/1e9).toFixed(1)+' GB':Math.round(e.usage/1e6)+' MB'} on your phone.`}catch{$('space').textContent=''}}
 function fillDest(){
  const mine=[...new Set(items.filter(i=>i.group===MINE).map(i=>i.sub))].sort(),all={...FOLDERS,[UNFINISHED]:{'Works in progress':1}};
- if(mine.length)all[MINE]=Object.fromEntries(mine.map(s=>[s,1]));
+ if(items.some(i=>i.manual&&i.sub==='Pinups'))all['Retro & Vintage']={...all['Retro & Vintage'],Pinups:1};if(mine.length)all[MINE]=Object.fromEntries(mine.map(s=>[s,1]));
  $('dest').replaceChildren(...Object.entries(all).map(([g,subs])=>{const o=document.createElement('optgroup');o.label=g;for(const s of Object.keys(subs))o.append(new Option(s,idOf(g,s)));return o}));
 }
 
@@ -458,11 +462,50 @@ async function zip(list){
  say((n?'Ready. Save each ZIP.':'Nothing to save.')+(missing?` ${missing} left out because their full-size copies were removed.`:''));if(n)$('out').scrollIntoView({behavior:'smooth'});
 }
 
-/* ---------- buttons ---------- */
+function teach(pool){
+ if(busy)return;
+ const panel=$('lesson'), picked=new Set(),grid=el('div','','grid'),dest=el('select'),next=el('button','Show more'),go=el('button','','main'),close=el('button','Cancel'),preview=el('div');
+ fillDest();dest.innerHTML=$('dest').innerHTML;dest.value=idOf('Retro & Vintage','Cartoon pinups');dest.setAttribute('aria-label','Teach this folder');
+ let n=0,plan=null;
+ function reset(){plan=null;preview.replaceChildren();go.disabled=!picked.size;go.textContent=picked.size?'Preview changes ('+picked.size+')':'Pick examples below'}
+ dest.onchange=reset;
+ function page(){
+ for(const i of pool.slice(n,n+30)){
+ const b=el('button');b.append(picture(i));if(i.manual)b.append(el('small',i.sub));
+ b.setAttribute('aria-pressed','false');b.onclick=()=>{if(busy)return;picked.has(i)?picked.delete(i):picked.add(i);b.setAttribute('aria-pressed',picked.has(i));reset()};grid.append(b)}
+ n+=30;next.hidden=n>=pool.length}
+ next.onclick=page;close.onclick=()=>{if(!busy)panel.hidden=true};
+ go.onclick=()=>run(async()=>{
+ if(plan){
+ const updated=plan;
+ await tx(['items'],true,o=>{for(const i of updated)o('items').put(i,i.key)});
+ const byKey=new Map(updated.map(i=>[i.key,i]));items=items.map(i=>byKey.get(i.key)||i);
+ revoke();saved=false;draw();say('Saved '+count(picked.size,'example')+' for '+dest.value+'. Updated '+(updated.length-picked.size)+' other pictures.');$('status').scrollIntoView();return}
+ const [group,sub]=dest.value.split(' › '),examples=[...picked].map(i=>({...i,manual:true,group,sub,unsure:false}));
+ const teachers=lessons().filter(i=>!picked.has(i)).concat(examples);
+ dest.disabled=true;go.disabled=true;go.textContent='Checking matches…';
+ try{
+ await vectors();if(panel.hidden)return;
+ const changes=[];
+ for(const i of items){if(i.manual||picked.has(i))continue;
+ const r=classify(i,teachers);if(r.group!==i.group||r.sub!==i.sub)changes.push({...i,...r})}
+ const matches=changes.filter(i=>i.group===group&&i.sub===sub);
+ preview.append(el('p',matches.length+' more match this folder. '+(changes.length-matches.length)+' other pictures would change folders. Previously corrected pictures stay put unless selected.'));
+ const list=el('div','','grid');for(const i of changes.slice(0,30)){const box=el('div');box.append(picture(i),el('small',i.sub));list.append(box)}preview.append(list);
+ if(changes.length>30)preview.append(el('p','Showing the first 30 changes.'));
+ plan=examples.concat(changes);go.textContent='Save examples & apply';say('Preview ready. Nothing saved yet.');panel.scrollIntoView()
+ }finally{dest.disabled=false;go.disabled=false;if(!plan)reset()}
+ });
+ page();reset();const row=el('div','','row');row.append(close,go);
+ panel.replaceChildren(el('strong','Teach My Organizer'),el('p','Choose a folder, then tap a few examples that belong there. A pink outline means selected. You can teach another style afterward.'),dest,row,preview,grid,next);
+ panel.hidden=false;panel.scrollIntoView()
+}
+$('teach').onclick=()=>teach([...items].sort((a,b)=>Number(b.sub==='Pinups')-Number(a.sub==='Pinups')));
+
 async function run(fn){
  if(busy)return;busy=true;$('error').textContent='';$('files').disabled=true;$('bar').hidden=false;$('bar').value=0;let lock;
  try{try{lock=await navigator.wakeLock?.request('screen')}catch{}await fn()}
- catch(e){const step=$('status').textContent;console.error(e);say(items.length?count(items.length,'picture')+' saved here.':'');$('error').textContent=e?.name==='QuotaExceededError'?'This phone is out of room for the page. Save your ZIPs, then remove the full-size copies.':'Stopped at '+step+' — '+e.name+' '+e.message+' (v4.1). Open the published page in Safari and retry.';$('error').scrollIntoView()}
+ catch(e){const step=$('status').textContent;console.error(e);say(items.length?count(items.length,'picture')+' saved here.':'');$('error').textContent=e?.name==='QuotaExceededError'?'This phone is out of room for the page. Save your ZIPs, then remove the full-size copies.':'Stopped at '+step+' — '+e.name+' '+e.message+' (v4.2). Open the published page in Safari and retry.';$('error').scrollIntoView()}
  finally{lock?.release().catch(()=>{});busy=false;$('files').disabled=false;$('bar').hidden=true}
 }
 $('files').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length){revoke();navigator.storage?.persist?.().catch(()=>{});run(()=>scan(f))}};
@@ -479,7 +522,7 @@ $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)retu
  const best=items.map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
  $('matches').replaceChildren(el('h3','Closest matches'));gallery(best,$('matches'));say('Search finished.');$('matches').scrollIntoView({behavior:'smooth'})})};
 $('free').onclick=()=>{if(!busy&&confirm((saved?'':'You have not prepared a ZIP of everything since your last change. ')+'Remove the full-size copies kept by this page? You will not be able to make ZIPs of these pictures again unless you add them again. Apple Photos is not touched.'))run(async()=>{await tx(['original'],true,o=>o('original').clear());revoke();draw();say('Full-size copies removed. Folders and search still work.')})};
-$('clear').onclick=()=>{if(!busy&&confirm('Remove everything in V.04.1, including your corrections? V.03 and Apple Photos are not touched.'))run(async()=>{await tx(['items','thumb','original'],true,o=>{for(const s of ['items','thumb','original'])o(s).clear()});revoke();items=[];open.clear();draw();say('V.04.1 cleared.');await offer()})};
+$('clear').onclick=()=>{if(!busy&&confirm('Remove everything in V.04.2, including your corrections? V.03 and Apple Photos are not touched.'))run(async()=>{await tx(['items','thumb','original'],true,o=>{for(const s of ['items','thumb','original'])o(s).clear()});revoke();items=[];open.clear();draw();say('V.04.2 cleared.');await offer()})};
 
 /* ---------- start ---------- */
 function openDb(name,make){return new Promise((ok,bad)=>{const r=indexedDB.open(name,1);
